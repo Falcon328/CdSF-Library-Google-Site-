@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Public Access Catalog</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .card-hover-effect {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card-hover-effect:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* Carousel animation styles */
+        #carouselContainer {
+            mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+            overflow: hidden;
+        }
+        #carouselTrack {
+            display: flex;
+            gap: 1.5rem; /* 24px */
+            position: relative;
+            cursor: grab;
+            user-select: none; /* Prevents text selection during drag */
+        }
+        #carouselTrack:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Header & Main Search -->
+    <header class="container mx-auto px-6">
+        <div class="text-center pt-12 pb-8">
+            <h1 class="text-5xl font-bold text-gray-800">CdSF Library</h1>
+            <p class="text-xl text-gray-500 mt-2">Welcome to the library.</p>
+        </div>
+
+        <!-- Universal Search Bar -->
+        <div class="max-w-3xl mx-auto mb-8">
+            <div class="relative flex items-center w-full">
+                <input type="text" id="universalSearchInput" placeholder="Search by title, author, or publisher..." class="w-full pl-5 pr-20 py-4 text-lg border-2 border-gray-300 rounded-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition shadow-sm">
+                <div class="absolute right-2.5 flex items-center">
+                    <button id="searchButton" class="bg-gray-700 text-white p-2.5 rounded-full hover:bg-gray-800 focus:outline-none">
+                        <i class="fas fa-search"></i>
+                    </button>
+                    <button class="ml-2 text-gray-500 p-2.5 rounded-full hover:bg-gray-200 focus:outline-none">
+                         <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Rolling Carousel Section -->
+    <div id="carouselContainer" class="w-full py-8">
+        <div id="carouselTrack">
+            <!-- Carousel items will be injected here by JS -->
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="container mx-auto p-6">
+
+        <!-- Results Count -->
+        <div class="mb-6 text-md text-gray-700 border-b pb-4">
+            <span id="resultsCount" class="font-medium"></span>
+        </div>
+
+        <!-- Combined Results Grid -->
+        <div id="resultsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+            <!-- Results will be inserted here -->
+        </div>
+
+        <!-- No Results Message -->
+        <div id="noResultsMessage" class="hidden text-center py-16">
+            <h3 class="text-2xl font-semibold text-gray-700">No Books Found</h3>
+            <p class="text-gray-500 mt-2">Try adjusting your search criteria.</p>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white mt-12 py-6 border-t">
+        <div class="container mx-auto px-6 text-center text-gray-600">
+            <p>&copy; 2025 CdSF Library. All Rights Reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- DATA ---
+        const booksDataRaw = [
+            { id: 1, title: "Entrepreneurship", author: "Michael Laverty & Chris Littel", publisher: "OpenStax", copyright: "2020", type: "Ebook", url: "https://assets.openstax.org/oscms-prodcms/media/documents/Entrepreneurship-WEB_qNSArxT.pdf" },
+            { id: 2, title: "A Christmas Carol", author: "Charles Dickens", publisher: "Project Gutenberg", copyright: "1843", type: "Ebook", url: "https://www.gutenberg.org/ebooks/46" },
+            { id: 3, title: "A Room of One's Own", author: "Virginia Woolf", publisher: "Project Gutenberg", copyright: "1929", type: "Ebook", url: "https://gutenberg.net.au/ebooks02/0200791h.html" },
+            { id: 4, title: "A Vast Machine: Computer Models, Climate Data, and the Politics of Global Warming", author: "Paul N. Edwards", publisher: "MIT Press", copyright: "2010", type: "Ebook", url: "https://pedropeixotoferreira.wordpress.com/wp-content/uploads/2014/02/a-vast-machine-edwards-2010.pdf" },
+            { id: 5, title: "Alice's Adventures in Wonderland", author: "Lewis Carroll", publisher: "Project Gutenberg", copyright: "1865", type: "Ebook", url: "https://www.gutenberg.org/ebooks/11" },
+            { id: 6, title: "American Government", author: "OpenStax", publisher: "OpenStax", copyright: "2021", type: "Ebook", url: "https://openstax.org/details/books/american-government" },
+            { id: 7, title: "Principles of Management", author: "OpenStax", publisher: "OpenStax", copyright: "2019", type: "Ebook", url: "https://assets.openstax.org/oscms-prodcms/media/documents/PrinciplesofManagement-OP_mGBMvoU.pdf" },
+            { id: 8, title: "Animal Farm", author: "George Orwell", publisher: "Project Gutenberg", copyright: "1945", type: "Ebook", url: "https://gutenberg.net.au/ebooks01/0100011h.html#ch10" },
+            { id: 9, title: "Around the World in Eighty Days", author: "Jules Verne", publisher: "Project Gutenberg", copyright: "1873", type: "Ebook", url: "https://www.gutenberg.org/ebooks/103" },
+            { id: 10, title: "Astronomy", author: "OpenStax", publisher: "OpenStax", copyright: "2016", type: "Ebook", url: "https://openstax.org/details/books/astronomy" },
+            { id: 11, title: "Biology 2e", author: "OpenStax", publisher: "OpenStax", copyright: "2018", type: "Ebook", url: "https://openstax.org/details/books/biology-2e" },
+            { id: 12, title: "Concepts of Biology", author: "OpenStax", publisher: "OpenStax", copyright: "2018", type: "Ebook", url: "https://openstax.org/details/books/concepts-biology" },
+            { id: 13, title: "Introduction to Philosophy", author: "Smith, Nathan", publisher: "OpenStax", copyright: "2022", type: "Ebook", url: "https://openstax.org/books/introduction-philosophy/pages/1-introduction" },
+            { id: 14, title: "Introduction to Sociology 3e", author: "Tonja R. Conerly, Kathleen Holmes, & Asha Lal Tamang", publisher: "OpenStax", copyright: "2021", type: "Ebook", url: "https://openstax.org/details/books/introduction-sociology-3e" },
+            { id: 15, title: "Microbiology", author: "OpenStax", publisher: "OpenStax", copyright: "2018", type: "Ebook", url: "https://openstax.org/details/books/microbiology" },
+            { id: 16, title: "Principles of Accounting, Volume 1: Financial Accounting", author: "Mitchell Franklin, Patty Graybeal, & Dixon Cooper", publisher: "OpenStax", copyright: "2019", type: "Ebook", url: "https://openstax.org/details/books/principles-financial-accounting" },
+            { id: 17, title: "Principles of Accounting, Volume 2: Managerial Accounting", author: "Mitchell Franklin, Patty Graybeal, & Dixon Cooper", publisher: "OpenStax", copyright: "2019", type: "Ebook", url: "https://assets.openstax.org/oscms-prodcms/media/documents/ManagerialAccounting-OP_x3x7rSO.pdf" },
+            { id: 18, title: "Principles of Economics", author: "OpenStax", publisher: "OpenStax", copyright: "2024", type: "Ebook", url: "https://openstax.org/details/books/principles-economics-3e" },
+            { id: 19, title: "Writing Guide with Handbook", author: "Robinson, Michelle B.; Jerskey, Maria", publisher: "OpenStax", copyright: "2021", type: "Ebook", url: "https://openstax.org/details/books/writing-guide" },
+            { id: 20, title: "Business Ethics", author: "Stephen Byars & Kurt Stanberry", publisher: "OpenStax", copyright: "2018", type: "Ebook", url: "https://openstax.org/details/books/business-ethics" },
+            { id: 21, title: "Organizational Behavior", author: "OpenStax", publisher: "OpenStax", copyright: "2019", type: "Ebook", url: "https://assets.openstax.org/oscms-prodcms/media/documents/OrganizationalBehavior-OP_TtwWIeQ.pdf" },
+            { id: 22, title: "Elementary Algebra", author: "Lynn Marecek & Mary Anne Anthony-Smith", publisher: "OpenStax", copyright: "", type: "Ebook", url: "https://openstax.org/details/books/elementary-algebra-2e" },
+            { id: 23, title: "Principles of Finance", author: "Julie Dahlquist & Rainford Knight", publisher: "OpenStax", copyright: "2022", type: "Ebook", url: "https://assets.openstax.org/oscms-prodcms/media/documents/PrinciplesofFinance-WEB.pdf" },
+            { id: 24, title: "Introduction to Intellectual Property (U.S.)", author: "David Kline & David Kappos", publisher: "OpenStax", copyright: "2021", type: "Ebook", url: "https://assets.openstax.org/oscms-prodcms/media/documents/Introduction_to_Intellectual_Property_2PYaEdp.pdf" },
+            { id: 25, title: "A Drive to Survive: The Free Energy Principle and the Meaning of Life", author: "Kathryn Nave", publisher: "MIT Press", copyright: "2025", type: "Ebook", url: "https://direct.mit.edu/books/oa-monograph/5897/A-Drive-to-SurviveThe-Free-Energy-Principle-and" },
+            { id: 26, title: "A Regional Contemporary: Art Exhibitions, Popular Culture, Asia", author: "C. J. W.-L. Wee", publisher: "MIT Press", copyright: "2025", type: "Ebook", url: "https://direct.mit.edu/books/oa-monograph/5930/A-Regional-ContemporaryArt-Exhibitions-Popular" },
+            { id: 27, title: "Linking Meaning: Semantic Technologies Shaping the Future of AI", author: "Blerina Spahiu & 4 others (eds)", publisher: "IOS Press Ebooks", copyright: "2025", type: "Ebook", url: "https://ebooks.iospress.nl/volume/linking-meaning-semantic-technologies-shaping-the-future-of-ai-proceedings-of-the-21st-international-conference-on-semantic-systems-2025" },
+            { id: 28, title: "Management Science and Industrial Engineering", author: "Ford Lumban Gaol, Yang Xu, & Yasser Dessouky (eds)", publisher: "IOS Press", copyright: "2025", type: "Ebook", url: "https://ebooks.iospress.nl/volume/management-science-and-industrial-engineering-proceedings-of-the-7th-international-conference-msie-2025" },
+            { id: 29, title: "Intelligent Transportation Engineering", author: "Guoqiang Mao (eds)", publisher: "IOS Press", copyright: "2025", type: "Ebook", url: "https://ebooks.iospress.nl/volume/intelligent-transportation-engineering-proceedings-of-the-9th-international-conference-icite-2024-xian-china" },
+            { id: 30, title: "Introduction to Tourism and Hospitality in BC", author: "Morgan Westcott, Geoffrey Bird, Peter Briscoe", publisher: "Open Textbook: BCCampus", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-tourism-and-hospitality-in-bc" },
+            { id: 31, title: "Strategic Management and Case Analysis: An Integrated Approach", author: "Lori Anderson, Dirk Buengel, & Joseph J. Simpson", publisher: "Open Textbook: Virginia Tech Publishing", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/strategic-management-and-case-analysis-an-integrated-approach" },
+            { id: 32, title: "Introduction to Comparative Government and Politics", author: "Dino Bozonelos, Julia Wendt, Charlotte Lee", publisher: "Open Textbook: Academic Senate for California Community Colleges", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-comparative-government-and-politics" },
+            { id: 33, title: "Intercultural Communication for the Community College", author: "Karen Krumrey", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/intercultural-communication-for-the-community-college-second-edition" },
+            { id: 34, title: "Fundamentals of Business", author: "Stephen J. Skripak & Ron Poff", publisher: "Open Textbook: Virginia Tech Libraries", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/fundamentals-of-business" },
+            { id: 35, title: "Building Cost Planning: Best Practices and Insights", author: "Thilini Jayawickrama, et al.", publisher: "Open Textbook: Council of Australian University Librarians", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/building-cost-planning-best-practices-and-insights" },
+            { id: 36, title: "Adaptive Apparel Design", author: "Ellen McKinney & Rachel Eike", publisher: "Open Textbook: Iowa State University Digital Press", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/adaptive-apparel-design" },
+            { id: 37, title: "Accounting in the Finance World", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2016-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/financial-accounting" },
+            { id: 38, title: "Managerial Accounting", author: "Kurt Heisinger & Joe Hoyle", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/managerial-accounting" },
+            { id: 39, title: "Introduction to Financial Accounting - 2024-A-D", author: "David Annand, Henry Dauderis, & Tilly Jensen", publisher: "Open Textbook: Lyryx", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-financial-accounting" },
+            { id: 40, title: "Accounting Principles: A Business Perspective", author: "Roger H. Hermanson, James D. Edwards, & Michael W. Maher", publisher: "Open Textbook: BCcampus", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/accounting-principles-a-business-perspective" },
+            { id: 41, title: "Intermediate Financial Accounting - 2021-A Volume 1", author: "Glenn Arnold & Suzanne Kyle", publisher: "Open Textbook: Lyryx", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/intermediate-financial-accounting-volume-1" },
+            { id: 42, title: "Intermediate Financial Accounting - 2021-A Volume 2", author: "Glenn Arnold & Suzanne Kyle", publisher: "Open Textbook: Lyryx", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/intermediate-financial-accounting-volume-2" },
+            { id: 43, title: "Principles of Financial Accounting", author: "Christine Jonick", publisher: "Open Textbook: University of North Georgia Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/principles-of-financial-accounting" },
+            { id: 44, title: "Introduction to Financial Accounting: U.S. GAAP Adaptation - 2021-A", author: "David Annand, Donna Marchand, and Henry Dauderis", publisher: "Open Textbook: Lyryx", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-financial-accounting-u-s-gaap-adaptation" },
+            { id: 45, title: "Principles of Managerial Accounting", author: "Christine Jonick", publisher: "Open Textbook: University of North Georgia Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/principles-fo-managerial-accounting" },
+            { id: 46, title: "Principles of Strategic Management Accounting", author: "Stijn Masschelein", publisher: "Open Textbook: University of Western Australia", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/principles-of-strategic-management-accounting" },
+            { id: 47, title: "Financial and Managerial Accounting", author: "Lolita Paff", publisher: "Open Textbook: Pennsylvania State University", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/financial-and-managerial-accounting" },
+            { id: 48, title: "Navigating the 21st Century Business World", author: "Dorottya Sallai & Alexander Pepper", publisher: "Open Textbook: LSE Press", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/navigating-the-21st-century-business-world" },
+            { id: 49, title: "Foundations of Business", author: "Holly Jackson", publisher: "Open Textbook: Virginia Commonwealth University", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/foundations-of-business" },
+            { id: 50, title: "Business Fundamentals", author: "Kerri Shields", publisher: "Open Textbook: eCampusOntario", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-fundamentals-2025" },
+            { id: 51, title: "Business Finance", author: "Sagarika Mishra & Hoa Nguyen", publisher: "Open Textbook: Deakin University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-finance" },
+            { id: 52, title: "Indigenous Perspectives on Business Ethics and Business Law in British Columbia", author: "Annette Sorensen & Scott van Dyk", publisher: "Open Textbook: BCcampus", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/indigenous-perspectives-on-business-ethics-and-business-law-in-british-columbia" },
+            { id: 53, title: "Master Strategic Management", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2015-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/mastering-strategic-management-2015" },
+            { id: 54, title: "Leveraging Data Visualization to Communicate Effectively", author: "Jennie Mitchell & Trent Deckard", publisher: "Open Textbook: PALNI", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/1409" },
+            { id: 55, title: "Processes: Writing Across Academic Careers", author: "Christopher Iverson & Dan Ehrenfeld", publisher: "Open Textbook: Milne open Textbooks", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/processes-writing-across-academic-careers" },
+            { id: 56, title: "Civil Rights and Liberties", author: "Rorie Spill Solberg, et al.", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/civil-rights-and-liberties" },
+            { id: 57, title: "Small Business Management in the 21st Century", author: "David Cadden & Sandra L. Lueder", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/small-business-management-in-the-21st-century" },
+            { id: 58, title: "Introduction to Financial Analysis", author: "Kenneth S. Bigel", publisher: "Open Textbook: Open Touro", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-financial-analysis" },
+            { id: 59, title: "Introduction to Political Science", author: "Mark Carl Rom, Masaki Hidaka, & Rachel Bzostek Walker", publisher: "OpenStax", copyright: "2022", type: "Ebook", url: "https://openstax.org/books/introduction-political-science/pages/1-introduction" },
+            { id: 60, title: "Foundations of Educational Technology", author: "Penny Thompson", publisher: "Open Textbook: Oklahoma State University", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/foundations-of-educational-technology" },
+            { id: 61, title: "Fundamentals of Business", author: "Stephen J. Skripak", publisher: "Open Textbook: BCcampus", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/fundamentals-of-business-canadian-edition" },
+            { id: 62, title: "Business Math: A Step-by-Step Handbook", author: "Jean-Paul Olivier", publisher: "Open Textbook: Lyryx", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-math-a-step-by-step-handbook" },
+            { id: 63, title: "Introduction to Business", author: "Lawrence J. Gitman, et al.", publisher: "OpenStax", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-business" },
+            { id: 64, title: "Financial Strategy for Public Managers", author: "Sharon Kioko & Justin Marlowe", publisher: "Open Textbook: Rebus Community", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/financial-strategy-for-public-managers" },
+            { id: 65, title: "Legal Aspects of Marketing and Sales", author: "Don Mayer, et al.", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/legal-aspects-of-marketing-and-sales" },
+            { id: 66, title: "Legal Aspects of Corporate Management and Finance", author: "Don Mayer, et al.", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/legal-aspects-of-corporate-management-and-finance" },
+            { id: 67, title: "Law of Commercial Transactions", author: "Don Mayer, et al.", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/law-of-commercial-transactions" },
+            { id: 68, title: "Law for Entrepreneurs", author: "Don Mayer, et al.", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/law-for-entrepreneurs" },
+            { id: 69, title: "Introduction to the Law of Property, Estate Planning and Insurance", author: "Don Mayer, et al.", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-the-law-of-property-estate-planning-and-insurance" },
+            { id: 70, title: "Introduction to Contracts, Sales and Product Liability", author: "Don Mayer, et al.", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-contracts-sales-and-product-liability" },
+            { id: 71, title: "A Primer on Sustainable Business", author: "", publisher: "Open Textbook: LibreTexts", copyright: "2012-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-primer-on-sustainable-business" },
+            { id: 72, title: "The Sustainable Business Case Book", author: "Ross Gittell, Matt Magnusson, & Michael Merenda", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-sustainable-business-case-book" },
+            { id: 73, title: "Sustainable Property Management", author: "Erin A. Hopkins", publisher: "Open Textbook: Virginia Tech Publishing", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sustainable-property-management" },
+            { id: 74, title: "Creating a circular healthcare economy", author: "Bart van Straten, Letizia Alvino, & Tim Horeman", publisher: "Open Textbook: TU Delft Open", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/creating-a-circular-healthcare-economy-sustainable-strategies-for-a-circular-healthcare" },
+            { id: 75, title: "Literary Studies for a Sustainable Future", author: "Lisette H.A, Espinoza Vazquez", publisher: "Open Textbook: ROTEL", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/literary-studies-for-a-sustainable-future-an-introductory-course-with-social-justice-and-ecocriticism-intersections" },
+            { id: 76, title: "Sustainable Mobility", author: "Shams Tanvir", publisher: "Open Textbook: Mavs Open Press", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sustainable-mobility" },
+            { id: 77, title: "Transitioning towards a circular (healthcare) economy", author: "Bart van Straten, Bruno Bruins, & Tim Horeman", publisher: "Open Textbook: TU Delft Open", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/transitioning-towards-a-circular-healthcare-economy-circular-economy-principles-leadership-policy-and-decision-making" },
+            { id: 78, title: "Open Education Down UndOER: Australasian Case Studies", author: "Ash Barber, et al.", publisher: "Open Textbook: Council of Australian University Librarians", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/open-education-down-undoer-australasian-case-studies" },
+            { id: 79, title: "Understanding and Doing Research in Education & the Social Sciences", author: "Philip A. Olt, et al.", publisher: "Open Textbook: Fort Hays State Univeristy", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/understanding-and-doing-research-in-education-the-social-sciences" },
+            { id: 80, title: "Transportation Policies, Programs and History", author: "Ivonne Audirac, et al.", publisher: "Open Textbook: Mavs Open Opress", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/transportation-policies-programs-and-history" },
+            { id: 81, title: "Green Cities and Transportation", author: "Ariadna Reyes, Soheil Sharif-Asl, & Ladan Mozaffarian", publisher: "Open Textbook: Mavs Open Opress", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/green-cities-and-transportation" },
+            { id: 82, title: "Introduction to Environmental Sciences and Sustainability", author: "Emily P. Harris", publisher: "Open Textbook: University of West Florida Pressbooks", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-environmental-sciences-and-sustainability" },
+            { id: 83, title: "Neuroscience, Psychology and Conflict Management", author: "Judith Rafferty", publisher: "Open Textbook: James Cook University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/neuroscience-psychology-and-conflict-management" },
+            { id: 84, title: "Unlocking the Digital Age: The Musician's Guide to Research, Copyright, and Publishing", author: "Kathleen DeLaurenti & Andrea I. Copland", publisher: "Open Textbook: The Peabody Institute of the Johns Hopkins University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/unlocking-the-digital-age-the-musician-s-guide-to-research-copyright-and-publishing" },
+            { id: 85, title: "Shared Voices: An Introduction to Cultural Anthropology", author: "Demetrios Brellas & Vanessa Martinez", publisher: "Open Textbook: ROTEL", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/shared-voices-an-introduction-to-cultural-anthropology" },
+            { id: 86, title: "Interior Materiality", author: "Kutay Guler", publisher: "Open Textbook: New Prairie Press", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/interior-materiality" },
+            { id: 87, title: "An Introduction to Waste Management and Circular Economy", author: "Stijn van Ewijk & Julia Stegemann", publisher: "Open Textbook: UCL Press", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/an-introduction-to-waste-management-and-circular-economy" },
+            { id: 88, title: "Natural Resources Sustainability: An introductory synthesis", author: "Christopher Lant", publisher: "Open Textbook: Utah Education Network Digital Press", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/natural-resources-sustainability-an-introductory-synthesis" },
+            { id: 89, title: "¡Voy en camino!", author: "Constanza Rojas-Primus & Ana Robles", publisher: "Open Textbook: Kwantlen Polytechnic University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/voy-en-camino" },
+            { id: 90, title: "ReCentering Psych Stats", author: "Lynette Bikos", publisher: "Open Textbook: Seattle Pacific University Library", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/recentering-psych-stats" },
+            { id: 91, title: "Writing Spaces at Oklahoma State University", author: "Dane Howard & 12 Others", publisher: "Open Textbook: Oklahoma State University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-spaces-at-oklahoma-state-university" },
+            { id: 92, title: "Climate Justice in Your Classroom", author: "Alexandra Anderson-Frey & 9 Others", publisher: "Open Textbook: University of Washington", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/climate-justice-in-your-classroom" },
+            { id: 93, title: "La hora del cuento en español", author: "Constanza Rojas-Primus, Sofía Rodríguez, & Cheyenne Pokeda", publisher: "Open Textbook: Kwantlen Polytechnic University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/la-hora-del-cuento-en-espanol" },
+            { id: 94, title: "Principles of Marketing", author: "Maria Gomez Albrecht, Mark Green, & Linda Hoffman", publisher: "OpenStax", copyright: "2022", type: "Ebook", url: "https://openstax.org/books/principles-marketing/pages/1-unit-introduction" },
+            { id: 95, title: "Leading Innovation", author: "Kerri Shields", publisher: "Open Textbook: eCampusOntario", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/leading-innovation" },
+            { id: 96, title: "Introduction to Soil Science", author: "Amber Anderson", publisher: "Open Textbook: Iowa State University Digital Press", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-soil-science" },
+            { id: 97, title: "The Science of Plans", author: "Tom Michaels, Emily Hoover, & Laura Irish", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-science-of-plants" },
+            { id: 98, title: "Food Studies: Matter, Meaning, Movement", author: "David Szanto, Amanda Di Battista, & Irena Knezevic", publisher: "Open Textbook: eCampusOntario", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/food-studies-matter-meaning-movement" },
+            { id: 99, title: "Building with Nature & Beyond: Principles for designing nature based engineering solutions", author: "Jill H. Slinger", publisher: "Open Textbook: TU Delft Open", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/building-with-nature-beyond-principles-for-designing-nature-based-engineering-solutions" },
+            { id: 100, title: "A Possession Forever: A Guide to Using Commemorative Memorials and Monuments in the Classroom", author: "Martin Kerby & 5 Others", publisher: "Open Textbook: University of Southern Queensland", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-possession-forever-a-guide-to-using-commemorative-memorials-and-monuments-in-the-classroom" },
+            { id: 101, title: "Negotiating Climate Change in Crisis", author: "Steffen Bohm & Slan Sullivan", publisher: "Open Textbook: Steffen Bohm & Slan Sullivan", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/negotiating-climate-change-in-crisis" },
+            { id: 102, title: "Ports and Waterways: Navigating the changing world", author: "Mark van Koningsveld, Henk Verheij, Poonam Taneja, & Huib de Vriend", publisher: "Open Textbook: TU Delft Open", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/ports-and-waterways-navigating-the-changing-world" },
+            { id: 103, title: "Yo puedo: segundos pasos", author: "Elizabeth Silvaggio-Adams", publisher: "Open Textbook: Milne Open Textbooks", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/yo-puedo-segundos-pasos" },
+            { id: 104, title: "Yo puedo: para empezar", author: "Elizabeth Silvaggio-Adams", publisher: "Open Textbook: Milne Open Textbooks", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/yo-puedo-para-empezar" },
+            { id: 105, title: "Future Energy: Opportunities & Challenges", author: "Thomas W. Kerlin", publisher: "Open Textbook: The University of Tennessee Libraries", copyright: "2013", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/future-energy-opportunities-challenges" },
+            { id: 106, title: "From Growing to Biology: Plants", author: "Gokhan Hacisalihoglu", publisher: "Open Textbook: Florida State University", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/from-growing-to-biology-plants-1e" },
+            { id: 107, title: "Energy and Human Ambitions on a Finite Planet", author: "Thomas W. Murphy", publisher: "Open Textbook: eScholarship", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/energy-and-human-ambitions-on-a-finite-planet" },
+            { id: 108, title: "Bending the Curve: Climate Change Solutions", author: "Veerabhadran Ramanathan, Roger Aines, & Max Auffhammer", publisher: "Open Textbook: eScholarship", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/bending-the-curve-climate-change-solutions" },
+            { id: 109, title: "Introduction to Biosystems Engineering", author: "Nicholas M. Holden, Mary Leigh Wolfe, Jactone A. Ogejo, & Enda J. Cummins", publisher: "Open Textbook: Virginia Tech Publishing", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-biosystems-engineering" },
+            { id: 110, title: "Environmental Biology", author: "Matthew R. Fisher", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/environmental-biology" },
+            { id: 111, title: "OER: A Field Guide for Academic Librarians", author: "Andrew Wesolek, Jonathan Lashley, & Anne Langley", publisher: "Open Textbook: Pacific University Press", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/oer-a-field-guide-for-academic-librarians" },
+            { id: 112, title: "Technical Project Management in Living and Geometric Order", author: "Jeffrey Russell, Wayne Pferdehirt, John Nelson, & Brian Price", publisher: "Open Textbook: University of Wisconsin - Madison", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/technical-project-management-in-living-and-geometric-order" },
+            { id: 113, title: "Building Maintenance & Construction: Tools and Maintenance Tasks", author: "Clifford Rutherford", publisher: "Open Textbook: University of Hawaii Manoa", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/building-maintenance-construction-tools-and-maintenance-tasks" },
+            { id: 114, title: "Intercultural Learning: Critical preparation for international student travel", author: "Peter Jones, Debra Miles, Narayan Gopalkrishnan", publisher: "Open Textbook: UTS ePress", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/intercultural-learning-critical-preparation-for-international-student-travel" },
+            { id: 115, title: "To Catch the Rain", author: "Lonny Grafman", publisher: "Open Textbook: Humboldt State University Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/to-catch-the-rain" },
+            { id: 116, title: "Fundamentals of Infrastructure Management", author: "Donald Coffelt and Chris Hendrickson", publisher: "Open Textbook: Donald Coffelt and Chris Hendrickson", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/fundamentals-of-infrastructure-management" },
+            { id: 117, title: "Introduction to Permaculture", author: "Andrew Millison", publisher: "Open Textbook: Oregon State University", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-permaculture" },
+            { id: 118, title: "Information Literacy: Research and Collaboration across Disciplines", author: "Barbara J. D'Angelo, Sandra Jamieson, & Barry Maid", publisher: "Open Textbook: WAV Clearinghouse", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/information-literacy-research-and-collaboration-across-disciplines" },
+            { id: 119, title: "Business Law and the Legal Environment", author: "Don Mayer, Daniel M. Warner, & George J. Siedel", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-law-and-the-legal-environment" },
+            { id: 120, title: "Spatial Thinking in Planning Practice: An Introduction to GIS", author: "Yiping Fang, Vivek Shandas, & Eugenio Arriaga Cordero", publisher: "Open Textbook: Portland State University Library", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/spatial-thinking-in-planning-practice-an-introduction-to-gis" },
+            { id: 121, title: "Foundations of Business Law and Legal Environment", author: "Don Mayer", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/foundations-of-business-law-and-legal-environment" },
+            { id: 122, title: "Advanced Business Law and the Legal Environment", author: "Don Mayer & 4 Others", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/advanced-business-law-and-the-legal-environment" },
+            { id: 123, title: "Sustainability: A Comprehensive Foundation", author: "Tom Theis & Jonathan Tomkin", publisher: "OpenStax CNS", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sustainability-a-comprehensive-foundation" },
+            { id: 124, title: "Sustainability, Innovation, and Entrepreneurship", author: "Andrea Larson", publisher: "Open Textbook: Saylor Foundation", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sustainability-innovation-and-entrepreneurship" },
+            { id: 125, title: "Risk Management for Enterprises and Individuals", author: "Etti Baranoff, Patrick Lee Brockett, & Yehuda Kahane", publisher: "Open Textbook: Saylor Foundation", copyright: "2009", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/risk-management-for-enterprises-and-individuals" },
+            { id: 126, title: "Preadvanced Japanese", author: "Emiko Konomi", publisher: "Open Textbook: Portland State University Library", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/preadvanced-japanese" },
+            { id: 127, title: "Beginning Japanese for Professionals: Book 1", author: "Emiko Konomi", publisher: "Open Textbook: Portland State University Library", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/beginning-japanese-for-professionals-book-1" },
+            { id: 128, title: "Beginning Japanese for Professionals: Book 2", author: "Emiko Konomi", publisher: "Open Textbook: Portland State University Library", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/beginning-japanese-for-professionals-book-2" },
+            { id: 129, title: "Beginning Japanese for Professionals: Book 3", author: "Emiko Konomi", publisher: "Open Textbook: Portland State University Library", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/beginning-japanese-for-professionals-book-3" },
+            { id: 130, title: "Sourcing, summarizing, and synthesizing: Skills for effective research writing", author: "Wendy L. McBride", publisher: "Open Textbook: University of Arkansas", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sourcing-summarizing-and-synthesizing-skills-for-effective-research-writing" },
+            { id: 131, title: "Introduction to Philosophy: Aesthetic Theory and Practice", author: "Yuriko Saito, Ruth Sonderegger, & Ines Kleesattel", publisher: "Open Textbook: Rebus Community", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-philosophy-aesthetic-theory-and-practice" },
+            { id: 132, title: "Music in World Cultures", author: "Matthew Mihalka", publisher: "Open Textbook: University of Arkansas", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/music-in-world-cultures" },
+            { id: 133, title: "International Business", author: "Mason A. Carpenter & Sanjyot P. Dunung", publisher: "Open Textbook: Saylor Foundation", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/international-business" },
+            { id: 134, title: "Au Boulot! First-Year French", author: "David A. Dinneen, Hope Christiansen, Madeleine Kernen, & Herve Pensec", publisher: "Open Textbook: KU ScholarWorks", copyright: "1995", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/au-boulot-first-year-french" },
+            { id: 135, title: "Chapeau! First-Year French", author: "David A. Dinneen, & Madeleine Kernen", publisher: "Open Textbook: KU ScholarWorks", copyright: "1989", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/chapeau-first-year-french" },
+            { id: 136, title: "Sons & Lettres: A pronunciation method for intermediate-level French", author: "Stephen Walton", publisher: "Open Textbook: Portland State University Library", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sons-lettres-a-pronunciation-method-for-intermediate-level-french" },
+            { id: 137, title: "Tout un Monde: An Interdisciplinary Approach to Intermediate French", author: "Alicia Soueid", publisher: "Open Textbook: Mavs Open Press", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/tout-un-monde-an-interdisciplinary-approach-to-intermediate-french" },
+            { id: 138, title: "Language Encounters on the French Colonial Mississippi", author: "Linda Carol Jones", publisher: "Open Textbook: University of Arkansas", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/language-encounters-on-the-french-colonial-mississippi" },
+            { id: 139, title: "Let's Chat! French", author: "Amber Hoye & Kelly Arispe", publisher: "Open Textbook: Boise State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-chat-french" },
+            { id: 140, title: "Français inclusif: An Interactive Textbook for French 101", author: "Amber Hoye, Mariah Devereux Herbeck, Sophie Campbell, & Patrick Duvall", publisher: "Open Textbook: Boise State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/francais-inclusif-an-interactive-textbook-for-french-101" },
+            { id: 141, title: "Français inclusif: An Interactive Textbook for French 102", author: "Amber Hoye, Mariah Devereux Herbeck, & Elanor Spring", publisher: "Open Textbook: Boise State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/francais-inclusif-an-interactive-textbook-for-french-102" },
+            { id: 142, title: "Français inclusif: An Interactive Textbook for French 201", author: "Amber Hoye, & Mariah Devereux Herbeck", publisher: "Open Textbook: Boise State University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/francais-inclusif-an-interactive-textbook-for-french-201" },
+            { id: 143, title: "French OER 1", author: "William J. Carrasco, Shahrzad Zahedi, & Caren Barnezet Parrish", publisher: "Open Textbook: Palomar College", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/french-oer-1" },
+            { id: 144, title: "Français inclusif: An Interactive Textbook for French 202", author: "Amber Hoye, Mariah Devereux Herbeck, & Brittney Gehrig", publisher: "Open Textbook: Boise State University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/francais-inclusif-an-interactive-textbook-for-french-202" },
+            { id: 145, title: "French OER 2", author: "William J. Carrasco, Shahrzad Zahedi, & Caren Barnezet Parrish", publisher: "Open Textbook: Palomar College", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/french-oer-2" },
+            { id: 146, title: "A Casebook for Comparative Politics", author: "Mark L. Johnson & 8 Others", publisher: "Open Textbook: Opendora", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-casebook-for-comparative-politics" },
+            { id: 147, title: "A Guide to Composition", author: "Sandra M. Leonard", publisher: "Open Textbook: The PA-ADOPT", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-guide-to-composition" },
+            { id: 148, title: "The DEI Metadata Handbook: A Guide to Diverse, Equitable, and Inclusive Description", author: "H. E. Wintermute, Heather M. Campbell, & Christopher S. Dieckman", publisher: "Open Textbook: Iowa State University Digital Press", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-dei-metadata-handbook-a-guide-to-diverse-equitable-and-inclusive-description" },
+            { id: 149, title: "#OnYGo (French language textbook)", author: "Géraldine Blattner, Amanda Dalola, & Stéphanie Roulon", publisher: "Open Textbook: Géraldine Blattner, Amanda Dalola, & Stéphanie Roulon", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/onygo" },
+            { id: 150, title: "Crop Adaptation and Improvement for Drought-Prone Environments", author: "Ndjido Ardo Kane, Daniel Foncéka, & Timothy J. Dalton", publisher: "Open Textbook: New Prairie Press", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/crop-adaptation-and-improvement-for-drought-prone-environments" },
+            { id: 151, title: "University Academic Writing for International Students: A Usage-based Approach", author: "Carol Lynn Moder, & 6 Others", publisher: "Open Textbook: Oklahoma State University", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/university-academic-writing-for-international-students-a-usage-based-approach" },
+            { id: 152, title: "Introduction to Women’s & Gender Studies", author: "Colleen Lutz Clemens", publisher: "Open Textbook: The PA-ADOPT", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-women-s-gender-studies" },
+            { id: 153, title: "Contextualised open educational practices: Towards student agency and self-directed learning", author: "Jako Olivier, & 4 Others", publisher: "Open Textbook: AOSIS Publishing", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/contextualised-open-educational-practices-towards-student-agency-and-self-directed-learning" },
+            { id: 154, title: "Grammaire Ouverte (French)", author: "James Law", publisher: "Open Textbook: BYU Open Textbook Network", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/grammaire-ouverte" },
+            { id: 155, title: "Foundations of American Education: A Critical Lens", author: "Melissa Wells & Courtney Clayton", publisher: "Open Textbook: Virginia's Academic Library Consortium", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/foundations-of-american-education-a-critical-lens" },
+            { id: 156, title: "CITOYEN.NE.S: Conversation en Français", author: "Annabelle Dolidon", publisher: "Open Textbook: Portland State University Library", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/citoyen-ne-s-conversation-en-francais" },
+            { id: 157, title: "Western Civilization: A Concise History Volume 2", author: "Christopher Brooks", publisher: "Open Textbook: Portland State University Library", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/western-civilization-a-concise-history-volume-2" },
+            { id: 158, title: "A grammar of Moloko", author: "Dianne Friesen", publisher: "Open Textbook: Language Science Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-grammar-of-moloko" },
+            { id: 159, title: "A grammar of Papuan Malay", author: "Angela Kluge", publisher: "Open Textbook: Language Science Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-grammar-of-papuan-malay" },
+            { id: 160, title: "A grammar of Rapa Nui", author: "Paulus Kieviet", publisher: "Open Textbook: Language Science Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-grammar-of-rapa-nui" },
+            { id: 161, title: "Keys to Understanding the Middle East", author: "Alam Payind & Melinda McClimans", publisher: "Open Textbook: Ohio State University Pressbooks", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/keys-to-understanding-the-middle-east" },
+            { id: 162, title: "Lifespan Development: A Psychological Perspective", author: "Martha Lally, & Suzanne Valentine-French", publisher: "Open Textbook: Martha Lally, & Suzanne Valentine-French", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/lifespan-development-a-psychological-perspective" },
+            { id: 163, title: "Histoires d'Avenirs: Science-fiction pour le cours de français niveaux intermédiaire et avancé", author: "Annabelle Dolidon, & Stéphanie Roulon", publisher: "Open Textbook: Portland State University Library", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/histoires-d-avenirs-science-fiction-pour-le-cours-de-francais-niveaux-intermediaire-et-avance" },
+            { id: 164, title: "Genre in a Changing World", author: "Charles Bazerman, Adair Bonini, & Débora Figueiredo", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2009", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/genre-in-a-changing-world" },
+            { id: 165, title: "Writing Programs Worldwide: Profiles of Academic Writing in Many Places", author: "Chris Thaiss & 4 Others", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-programs-worldwide-profiles-of-academic-writing-in-many-places" },
+            { id: 166, title: "The Business Ethics Workshop", author: "James Brusseau", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-business-ethics-workshop" },
+            { id: 167, title: "Le Littéraire dans le quotidien (French)", author: "Joanna Gay Luks", publisher: "Open Textbook: COERLL", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/le-litteraire-dans-le-quotidien" },
+            { id: 168, title: "Understanding Basic Music Theory", author: "Catherine Schmidt-Jones", publisher: "OpenStax CNX", copyright: "2013", type: "Ebook", url: "https://www.opentextbooks.org.hk/system/files/export/2/2180/pdf/Understanding_Basic_Music_Theory_2180.pdf" },
+            { id: 169, title: "Français interactif", author: "Karen Kelton, Nancy Guilloteau, & Carl Blyth", publisher: "Open Textbook: COERLL", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/francais-interactif" },
+            { id: 170, title: "Liberté (French)", author: "Gretchen Angelo", publisher: "Open Textbook: Gretchen Angelo", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/liberte" },
+            { id: 171, title: "Introduction to Probability", author: "Charles M. Grinstead, & J. Laurie Snell", publisher: "Open Textbook: American Mathematical Society", copyright: "2006", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-probability" },
+            { id: 172, title: "Libro Libre: Beginning Spanish", author: "Erin Huebener, & Jessica Steinberg", publisher: "Open Textbook: Erin Huebener", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/libro-libre-beginning-spanish" },
+            { id: 173, title: "Spanish I: Beginning Spanish Language and Culture", author: "Matthew Dean", publisher: "Open Textbook: Humboldt State University Press", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/spanish-i-beginning-spanish-language-and-culture" },
+            { id: 174, title: "Salón de Clase: Intermediate Spanish for Education Professionals", author: "Fernando Castro Ortiz & Giovanni Zimotti", publisher: "Open Textbook: University of Iowa", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/salon-de-clase-intermediate-spanish-for-education-professionals" },
+            { id: 175, title: "Beginning Spanish ¡Empecemos por aquí!", author: "Jenny Ceciliano & Lisa Notman", publisher: "Open Textbook: Portland State University Library", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/beginning-spanish-empecemos-por-aqui" },
+            { id: 176, title: "Libro Libre: An Introduction to Spanish I", author: "Erin Huebener, Handy Acosta Cuellar, & Yelani Feldman", publisher: "LOUIS", copyright: "2018", type: "Ebook", url: "https://louis.pressbooks.pub/elementaryspanish1and2/" },
+            { id: 177, title: "Creative Translation for Real-World Contexts: English ↔ Spanish", author: "Remy Attig", publisher: "Open Textbook: Bowling Green State University Libraries", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/creative-translation-for-real-world-contexts-english-spanish" },
+            { id: 178, title: "Let's Chat! Spanish", author: "Amber Hoye, Kelly Arispe", publisher: "Open Textbook: Boise State Univeristy", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-chat-spanish" },
+            { id: 179, title: "Semillas: Elementary Spanish I", author: "Gabriela Olivares, Eden Jones, Rachel Klevar, & Giovanni Zimotti", publisher: "Open Textbook: University of Iowa", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/semillas-elementary-spanish-i" },
+            { id: 180, title: "Maletín Médico: Intermediate Spanish for Healthcare", author: "Giovanni Zimotti, Alexis Jimenez", publisher: "Open Textbook: University of Iowa", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/maletin-medico-intermediate-spanish-for-healthcare" },
+            { id: 181, title: "Español down under: Spanish for Australia and New Zealand", author: "Ramón López Castellano, Israel Holas, & Fanny L. Rios Rodriguez", publisher: "Open Textbook: Deakin University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/espanol-down-under-spanish-for-australia-and-new-zealand" },
+            { id: 182, title: "Mi Voz. Mi Historia. Español Para Estudiantes de Herencia", author: "Carolina Moctexuma", publisher: "Open Textbook: The PA-ADOPT", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/mi-voz-mi-historia-espanol-para-estudiantes-de-herencia" },
+            { id: 183, title: "Human Services Practicum: An Equity Lens", author: "Yvonne M. Smith & 3 Others", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/human-services-practicum" },
+            { id: 184, title: "Polyphony: Reader and Explorations for First-Year Writing", author: "Jennie Snow, Elise Takehana, & Diego Ubiera", publisher: "Open Textbook: ROTEL", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/polyphony-reader-and-explorations-for-first-year-writing" },
+            { id: 185, title: "Let's Chat! Arabic", author: "Amber Hoye, Kelly Arispe, & Sophie Cambell", publisher: "Open Textbook: Boise State Univeristy", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-chat-arabic" },
+            { id: 186, title: "Let's Chat! Korean", author: "Amber Hoye, & Kelly Arispe", publisher: "Open Textbook: Boise State Univeristy", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-chat-korean" },
+            { id: 187, title: "Let's Chat! German", author: "Amber Hoye, & Kelly Arispe", publisher: "Open Textbook: Boise State Univeristy", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-chat-german" },
+            { id: 188, title: "Let's Chat! American Sign Language (ASL)", author: "Amber Hoye, Kelly Arispe, & Thaïs Lacar", publisher: "Open Textbook: Boise State Univeristy", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-chat-american-sign-language-asl" },
+            { id: 189, title: "Government Powers and Limitations", author: "Kimberly Clairmont & 7 Others", publisher: "Open Textbook: Oregon State University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/government-powers-and-limitations" },
+            { id: 190, title: "Trayectos 2: Más sobre mí 2 (Spanish)", author: "Gabriela C. Zapata", publisher: "Open Textbook: COERLL", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/trayectos-2-mas-sobre-mi-2" },
+            { id: 191, title: "Trayectos 1: Mi vida en la universidad 1", author: "Gabriela C. Zapata", publisher: "Open Textbook: COERLL", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/trayectos-1-mi-vida-en-la-universidad-1" },
+            { id: 192, title: "Conversaciones Corrientes: Temas de Cultura y Sociedad", author: "Laurie A. Massery, María José Bordera, & Pedro Larrea-Rubio", publisher: "Open Textbook: Laurie Massery", copyright: "-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/conversaciones-corrientes-temas-de-cultura-y-sociedad" },
+            { id: 193, title: "Para vivir con salud (Spanish)", author: "Kathryn Joy McKnight, & Jill Kuhnheim", publisher: "Open Textbook: Kathryn Joy McKnight and Jill Kuhnheim", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/para-vivir-con-salud" },
+            { id: 194, title: "Manual de Redacción (Spanish)", author: "Ignacio Ruiz-Pérez, Michelle Carone, & Eloísa Sánchez Hernández", publisher: "Open Textbook: Mavs Open Press", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/manual-de-redaccion" },
+            { id: 195, title: "Reflexiones sobre nuestra lengua (Spanish)", author: "Yanina Hernández, & José Esteban Hernández", publisher: "Open Textbook: The University of Texas Rio Grande Valley", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/reflexiones-sobre-nuestra-lengua" },
+            { id: 196, title: "America: The User’s Manual", author: "Benjamin R. Kantack", publisher: "Open Textbook: Tekakwitha Press", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/america-the-user-s-manual" },
+            { id: 197, title: "Culturas hispanas a través de la pantalla / Hispanic Cultures Through the Screen", author: "Ana M. López-Aguilera", publisher: "Open Textbook: Minnesota Libraries Publishing Project", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/culturas-hispanas-a-traves-de-la-pantalla-hispanic-cultures-through-the-screen" },
+            { id: 198, title: "Palabras propias (Spanish)", author: "Sean Guillickson", publisher: "Open Textbook: University of Kansas Libraries", copyright: "-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/palabras-propiass" },
+            { id: 199, title: "Comunidades (Spanish)", author: "Yuriko Ikeda, & Julia Baumgardt", publisher: "Open Textbook: PALNI", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/comunidades" },
+            { id: 200, title: "Korean Through Folktales", author: "KyungAh Yoon", publisher: "Open Textbook: Portland State University Library", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/korean-through-folktales" },
+            { id: 201, title: "Beginning Korean 1", author: "Sang-Seok Yoon, Joung-A Park, & Jeehae Yoo", publisher: "Open Textbook: University of Iowa", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/beginning-korean-1" },
+            { id: 202, title: "Basic English for Teaching Korean 수업이 참 쉬워지는 한국어 교실 기초 영어", author: "Kyuin Kim & Sehee Park", publisher: "Open Textbook: The University of Sheffield", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/basic-english-for-teaching-korean" },
+            { id: 203, title: "Compact Anthology of World Literature", author: "Laura Getty & Kyounghye Kwon", publisher: "Open Textbook: University of North Georgia Press", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/compact-anthology-of-world-literature" },
+            { id: 204, title: "World Literature I: Beginnings to 1650", author: "Laura Getty & Kyounghye Kwon", publisher: "Open Textbook: University of North Georgia Press", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/world-literature-i-beginnings-to-1650" },
+            { id: 205, title: "A Foundation Course in Reading German", author: "Howard Martin", publisher: "Open Textbook: University of Wisconsin - Madison", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-foundation-course-in-reading-german" },
+            { id: 206, title: "German 101", author: "Rebecca Linam", publisher: "Open Textbook: Univeristy of North Alabama", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/german-101" },
+            { id: 207, title: "German 201", author: "Rebecca Linam", publisher: "Open Textbook: Univeristy of North Alabama", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/german-201" },
+            { id: 208, title: "German 202", author: "Rebecca Linam", publisher: "Open Textbook: Univeristy of North Alabama", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/german-202" },
+            { id: 209, title: "German 102", author: "Rebecca Linam", publisher: "Open Textbook: Univeristy of North Alabama", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/german-102" },
+            { id: 210, title: "German 350", author: "Rebecca Linam", publisher: "Open Textbook: Univeristy of North Alabama", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/german-350" },
+            { id: 211, title: "Making Public Histories: Australian History Beyond the University", author: "Nikita Vanderbyl, Kat Ellinghaus, & Clare O'Hanlon", publisher: "Open Textbook: Council of Australian University Librarians", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/making-public-histories-australian-history-beyond-the-university" },
+            { id: 212, title: "Introduction to Communication and Media Studies", author: "J.J. Sylvia IV", publisher: "Open Textbook: ROTEL", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-communication-and-media-studies" },
+            { id: 213, title: "Comparative Politics: A Practical Guide for a Globalizing World", author: "Holly Oberle & 8 Others", publisher: "Open Textbook: Colorado Mesa University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/comparative-politics-a-practical-guide-for-a-globalizing-world" },
+            { id: 214, title: "Foundations in Digital Marketing", author: "Rochelle Grayson", publisher: "Open Textbook: BCcampus", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/foundations-in-digital-marketing" },
+            { id: 215, title: "The European Experience: A Multi-Perspective History of Modern Europe, 1500–2000", author: "Jan Hansen, Jochen Hung, & Jaroslav Ira", publisher: "Open Textbook: Open Book Publishers", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-european-experience-a-multi-perspective-history-of-modern-europe-1500-2000" },
+            { id: 216, title: "Storytelling on Screen: An Online Playback Theatre Archive and Guidebook", author: "Jordan Rosin, Heidi Winters Vogel, & Sammy Lebron", publisher: "Open Textbook: Virginia Tech Publishing", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/storytelling-on-screen-an-online-playback-theatre-archive-guidebook" },
+            { id: 217, title: "Principles of Social Psychology", author: "Rajiv Jhangiani, Hammond Tarry, & Charles Stangor", publisher: "Open Textbook: BCcampus", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/principles-of-social-psychology-2014" },
+            { id: 218, title: "Guide to Italian art in the 1400s", author: "Ruth Ezra, Beth Harris, & Steven Zucker", publisher: "Open Textbook: Smarthistory", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/guide-to-italian-art-in-the-1400s" },
+            { id: 219, title: "Guide to Italian art in the 1300s", author: "Ruth Ezra, Beth Harris, & Steven Zucker", publisher: "Open Textbook: Smarthistory", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/guide-to-italian-art-in-the-1300s" },
+            { id: 220, title: "Grammatical theory: From transformational grammar to constraint-based approaches", author: "Stefan Müller", publisher: "Open Textbook: Language Science Press", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/grammatical-theory-from-transformational-grammar-to-constraint-based-approaches" },
+            { id: 221, title: "Introduction to Philosophy: Ethics", author: "George Matthews & Christina Hendricks", publisher: "Open Textbook: Rebus Community", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-philosophy-ethics" },
+            { id: 222, title: "Writing Unleashed: Content and Structure", author: "Sybil Priebe, Ronda Marman, & Dana Anderson", publisher: "Open Textbook: North Dakota University System", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-unleashed" },
+            { id: 223, title: "Creating Online Learning Experiences", author: "Matt Crosslin & 11 Others", publisher: "Open Textbook: Mavs Open Press", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/creating-online-learning-experiences" },
+            { id: 224, title: "Intermediate Biblical Greek Reader: Galatians and Related Texts", author: "Nijay K. Gupta & Jonah M. Sandford", publisher: "Open Textbook: George Fox University Library", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/intermediate-biblical-greek-reader-galatians-and-related-texts" },
+            { id: 225, title: "Introduction to Sociology", author: "William Little & Ron McGivern", publisher: "Open Textbook: BCcampus", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-sociology-2nd-canadian-edition" },
+            { id: 226, title: "Applied Developmental Systems Science: Everything You Always Wanted to Know About Theories, Meta-Theories, Methods, and Interventions but Didn't Realize You Needed to Ask. An Advanced Textbook", author: "Ellen Skinner, Thomas Kindermann, & Robert W. Roeser", publisher: "Open Textbook: Portland State University Library", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/applied-developmental-systems-science-everything-you-always-wanted-to-know-about-theories-meta-theories-methods-and-interventions-but-didn-t-realize-you-needed-to-ask-an-advanced-textbook" },
+            { id: 227, title: "WAC Partnerships Between Secondary and Postsecondary Institutions", author: "Jacob Blumner & Pamela Childers", publisher: "Open Textbook: WAV Clearinghouse", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/wac-partnerships-between-secondary-and-postsecondary-institutions" },
+            { id: 228, title: "Growth and Competitive Strategy in 3 Circles", author: "Joe E. Urbany & James H. Davis", publisher: "Open Textbook: Saylor Foundation", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/growth-and-competitive-strategy-in-3-circles" },
+            { id: 229, title: "Deutsch im Blick (German Language)", author: "Zsuzsanna Abrams", publisher: "Open Textbook: COERLL", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/deutsch-im-blick" },
+            { id: 230, title: "Chinese Rhetoric and Writing: An Introduction for Language Teachers", author: "Andy Kirkpatrick, & Zhichang Xu", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/chinese-rhetoric-and-writing-an-introduction-for-language-teachers" },
+            { id: 231, title: "Elementary Chinese I", author: "Wenying Zhou", publisher: "Open Textbook: Michigan State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/elementary-chinese-i" },
+            { id: 232, title: "Elementary Chinese II", author: "Wenying Zhou", publisher: "Open Textbook: Michigan State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/elementary-chinese-ii" },
+            { id: 233, title: "Unmanned Vehicle Systems & Operations on Air, Sea, Land", author: "Randall K. Nichols & 4 Others", publisher: "Open Textbook: New Prairie Press", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/unmanned-vehicle-systems-operations-on-air-sea-land" },
+            { id: 234, title: "Elementary Mandarin", author: "Carl Polley", publisher: "Open Textbook: LibreTexts", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/elementary-mandarin" },
+            { id: 235, title: "Understanding the “General Principles of Food Hygiene” (including GHP and HACCP) published in 2020 by Codex Alimentarius, and its applications on food industry and catering in Taiwan", author: "I-Yuan Chiang, Chia-Ho Hsu, & Meng-Yu Lin", publisher: "Open Textbook: Software Liberty Association Taiwan", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/understanding-the-general-principles-of-food-hygiene-including-ghp-and-haccp-published-in-2020-by-codex-alimentarius-and-its-applications-on-food-industry-and-catering-in-taiwan" },
+            { id: 236, title: "Coastal Dynamics", author: "Judith Bosboom & Marcel J.F. Stive", publisher: "Open Textbook: TU Delft Open", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/coastal-dynamics" },
+            { id: 237, title: "Unmanned Aircraft Systems in the Cyber Domain", author: "Randall K. Nichols, Hans C. Mumm, & Wayne D. Lonstein", publisher: "Open Textbook: VFT Solutions", copyright: "", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/unmanned-aircraft-systems-in-the-cyber-domain-second-edition-nichols" },
+            { id: 238, title: "FROM MSA to CA: A Beginner's Guide to Transitioning to Colloquial Arabic", author: "Lina Gomaa", publisher: "Open Textbook: Portland State University Library", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/from-msa-to-ca-a-beginner-s-guide-to-transitioning-to-colloquial-arabic" },
+            { id: 239, title: "Elementary Arabic I", author: "Sadam Issa & Ayman Mohamed", publisher: "Open Textbook: Michigan State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/elementary-arabic-i" },
+            { id: 240, title: "Introduction to Arabic: Egyptian Arabic for first-year students", author: "Amira Ghazy & 6 Others", publisher: "Open Textbook: University of Oregon Libraries", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-arabic-egyptian-arabic-for-first-year-students" },
+            { id: 241, title: "First-Year Arabic", author: "Ragy Mikhaeel", publisher: "Open Textbook: Northwestern University Libraries", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/first-year-arabic" },
+            { id: 242, title: "Global Women's Issues: Women in the World Today", author: "Janni Aragon & Mariel Miller", publisher: "Open Textbook: BCcampus", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/global-women-s-issues-women-in-the-world-today-extended-version" },
+            { id: 243, title: "Decoding the 1920s: A Reader for Advanced Learners of Russian", author: "Nila Friedberg", publisher: "Open Textbook: Portland State University Library", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/decoding-the-1920s-a-reader-for-advanced-learners-of-russian" },
+            { id: 244, title: "CALL Principles and Practices", author: "Joy Egbert & Seyed Abdollah Shahrokni", publisher: "Open Textbook: Washington State University", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/call-principles-and-practices" },
+            { id: 245, title: "World History Since 1500: An Open and Free Textbook", author: "John Rankin & Constanze Weise", publisher: "Open Textbook: East Tennessee State University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/world-history-since-1500-an-open-and-free-textbook" },
+            { id: 246, title: "How History is Made: A Student’s Guide to Reading, Writing, and Thinking in the Discipline", author: "Stephanie Cole, Kimberly Breuer, & Scott W. Palmer", publisher: "Open Textbook: Mavs Open Press", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/how-history-is-made-a-student-s-guide-to-reading-writing-and-thinking-in-the-discipline" },
+            { id: 247, title: "The Western World: Daily Readings on Geography", author: "Joal Quam & Scott Campbell", publisher: "Open Textbook: College of DuPage", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-western-world-daily-readings-on-geography" },
+            { id: 248, title: "Tajik Persian: Readings in History, Culture and Society", author: "Razi Ahmad", publisher: "Open Textbook: University of Kansas Libraries", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/tajik-persian-readings-in-history-culture-and-society" },
+            { id: 249, title: "The Information Literacy User's Guide: An Open, Online Textbook", author: "Deborah Bernnard & 7 Others", publisher: "Open Textbook: Open SUNY", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-information-literacy-user-s-guide-an-open-online-textbook" },
+            { id: 250, title: "Business English for Success", author: "Scott McLean", publisher: "Open Textbook: Saylor Foundation", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-english-for-success" },
+            { id: 251, title: "Cicero, Against Verres, 2.1.53-86. Latin Text with Introduction, Study Questions, Commentary and English Translation", author: "Ingo Gildenhard", publisher: "Open Textbook: Open Book Publishers", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/cicero-against-verres-2-1-53-86-latin-text-with-introduction-study-questions-commentary-and-english-translation" },
+            { id: 252, title: "Communication Beginnings: An Introductory Listening and Speaking Text for English Language Learners", author: "Della Jean Abrahams", publisher: "Open Textbook: Portland State University Library", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/communication-beginnings-an-introductory-listening-and-speaking-text-for-english-language-learners" },
+            { id: 253, title: "Transition with Purpose: Pathways from English Language to Academic Study", author: "Michele Miller & Anne Greenhoe", publisher: "Open Textbook: Portland State University Library", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/transition-with-purpose-pathways-from-english-language-to-academic-study" },
+            { id: 254, title: "BC Reads: Adult Literacy Fundamental English Course Pack 6", author: "Shantel Ivits", publisher: "Open Textbook: BCcampus", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/bc-reads-adult-literacy-fundamental-english-course-pack-6" },
+            { id: 255, title: "BC Reads: Adult Literacy Fundamental English Course Pack 5", author: "Shantel Ivits", publisher: "Open Textbook: BCcampus", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/bc-reads-adult-literacy-fundamental-english-course-pack-5" },
+            { id: 256, title: "English Composition: Connect, Collaborate, Communicate", author: "Ann Inoshita & 4 Others", publisher: "Open Textbook: University of Hawaii Manoa", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/english-composition-connect-collaborate-communicate" },
+            { id: 257, title: "Sharing Our Knowledge: Best Practices for Supporting English Language Learners in Schools", author: "Nadia Prokopchuk", publisher: "Open Textbook: OPENPRESS.USASK.CA", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sharing-our-knowledge-best-practices-for-supporting-english-language-learners-in-schools" },
+            { id: 258, title: "Linguistics for Teachers of English", author: "Carol Russell", publisher: "Open Textbook: New Prairie Press", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/linguistics-for-teachers-of-english-russell" },
+            { id: 259, title: "Oral Communication for Non-Native Speakers of English", author: "Agata Gustkaroska & 5 Others", publisher: "Open Textbook: Iowa State University", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/oral-communication-for-non-native-speakers-of-english" },
+            { id: 260, title: "It’s All Greek to Me! Using Authentic Readings to Improve Knowledge of the English Language and Western Culture", author: "Charity Davenport", publisher: "Open Textbook: The University of Tennessee Libraries", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/it-s-all-greek-to-me-using-authentic-readings-to-improve-knowledge-of-the-english-language-and-western-culture" },
+            { id: 261, title: "Supporting English Language Learners in First-Year College Composition", author: "Breana Bayraktar, Elaine George, & Nataliya Schetchikova", publisher: "Open Textbook: VIVA", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/supporting-english-language-learners-in-first-year-college-composition" },
+            { id: 262, title: "Green Tea Intermediate English Communication OER", author: "Eric Dodson, Luciana Diniz, & Nanci Leiton", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/green-tea-intermediate-english-communication-oer" },
+            { id: 263, title: "Introduction to Technical Writing: A Rhetorical Approach", author: "Moe Folk", publisher: "Open Textbook: The PA-ADOPT", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-technical-writing-a-rhetorical-approach" },
+            { id: 264, title: "Making Meaning With & Through Writing: An Approach to Research Writing", author: "Ilknur Sancak-Marusa", publisher: "Open Textbook: The PA-ADOPT", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/making-meaning-with-through-writing-an-approach-to-research-writing" },
+            { id: 265, title: "Rhetorical Strategies for Workplace Communication", author: "Kat Gray", publisher: "Open Textbook: University of Arkansas", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/rhetorical-strategies-for-workplace-communication" },
+            { id: 266, title: "Just YA", author: "Sarah J. Donovan", publisher: "Open Textbook: Oklahoma State University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/just-ya" },
+            { id: 267, title: "ReStorying Education: Critical Perspectives in Public Education", author: "Thor Gibbins, Ed Beck, & Kjersti VanSlyke-Briggs", publisher: "Open Textbook: SUNY Oneonta", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/restorying-education-critical-perspectives-in-public-education" },
+            { id: 268, title: "Αncient Greek II: A 21st-Century Approach", author: "Philip S. Peek", publisher: "Open Textbook: Open Book Publishers", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/ncient-greek-ii-a-21st-century-approach" },
+            { id: 269, title: "Strategies for Conducting Literary Research", author: "Barry Jason Mauer & John Venecek", publisher: "Open Textbook: University of Central Florida", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/strategies-for-conducting-literary-research" },
+            { id: 270, title: "Noteworthy: Reading Strategies in Practice", author: "Rebecca Campbell", publisher: "Open Textbook: University of Arizona Global Campus", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/noteworthy-reading-strategies-in-practice" },
+            { id: 271, title: "The History and Culture of the Mni Wakan Oyate (Spirit Lake Nation)", author: "North Dakota Department of Public Instruction", publisher: "Open Textbook: University of North Dakota", copyright: "1997", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-history-and-culture-of-the-mni-wakan-oyate-spirit-lake-nation" },
+            { id: 272, title: "The Digital Storytelling Handbook", author: "Jordan Schugar, Chris Penny, & Hannah Glatt", publisher: "Open Textbook: The PA-ADOPT", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-digital-storytelling-handbook" },
+            { id: 273, title: "The Mass Media Landscape", author: "Dave Bostwick, Alyssa Riley, & Dominique M. Valle", publisher: "Open Textbook: University of Arkansas", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-mass-media-landscape" },
+            { id: 274, title: "Teaching Pronunciation with Confidence: A Resource for ESL/EFL Teachers and Learners", author: "Agata Guskaroska, Zoe Zawadzki, and John M. Levis", publisher: "Open Textbook: Iowa State University Digital Press", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/teaching-pronunciation-with-confidence-a-resource-for-esl-efl-teachers-and-learners" },
+            { id: 275, title: "Shakespeare's Major Plays Volume 1", author: "Cheryl Taylor", publisher: "Open Textbook: James Cook University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/shakespeare-s-major-plays-volume-1" },
+            { id: 276, title: "Communication Across Cultures", author: "Heejin Chang, Scott Windeatt, & Esther Stockwell", publisher: "Open Textbook: University of Southern Queensland", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/communication-across-cultures" },
+            { id: 277, title: "Psychology of Language", author: "Dinesh Ramoo, & Marie Bartlett", publisher: "Open Textbook: BCcampus", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/psychology-of-language" },
+            { id: 278, title: "Action Research", author: "J. Spencer Clark, Suzanne Porath, Julie Thiele, & Morgan Jobe", publisher: "Open Textbook: New Prairie press", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/action-research" },
+            { id: 279, title: "Surface and Subtext: Literature, Research, Writing", author: "James Francis Jr., and 10 Others", publisher: "Open Textbook: Texas A&M University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/surface-and-subtext-literature-research-writing" },
+            { id: 280, title: "Writing for Inquiry and Research", author: "Jeffrey Kessler & 5 Others", publisher: "Open Textbook: University of Illinois Library - Urbana", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-for-inquiry-and-research" },
+            { id: 281, title: "Scholarly Communication Librarianship and Open Knowledge", author: "Maria Bonn, Josh Bolick, & Will Cross", publisher: "Open Textbook: Association of College and Research Libraries", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/scholarly-communication-librarianship-and-open-knowledge" },
+            { id: 282, title: "Elements of Creative Writing", author: "J.D. Schraffenberger, Rachel Morgan, & Grant Tracey", publisher: "Open Textbook: University of Northern Iowa", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/essentials-of-creative-writing" },
+            { id: 283, title: "Accessible Appalachia: An Open-Access Introduction to Appalachian Studies", author: "Lisa Day & Jacob Johnson", publisher: "Open Textbook: Eastern Kentucky University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/1445" },
+            { id: 284, title: "It’s About Them: Public Speaking in the 21st Century", author: "Sara Kim & Douglas Marshall", publisher: "Open Textbook: LOUIS", copyright: "", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/it-s-about-them-public-speaking-in-the-21st-century" },
+            { id: 285, title: "Writing Rhetorically: Framing First Year Writing", author: "Kirk Fontenot & Shelley Rodrigue", publisher: "Open Textbook: LOUIS", copyright: "", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-rhetorically-framing-first-year-writing" },
+            { id: 286, title: "Rhetoric Matters: A Guide to Success in the First Year Writing Class", author: "Adam Falik, Dorie La Rue, & Tracey Watts", publisher: "Open Textbook: LOUIS", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/rhetoric-matters-a-guide-to-success-in-the-first-year-writing-class" },
+            { id: 287, title: "The Commons: Tools for Reading, Writing, and Rhetoric", author: "Jill M. Parrot, Dominic J. Ashby, & Jonathon Collins", publisher: "Open Textbook: Eastern Kentucky University Libraries", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-commons-tools-for-reading-writing-and-rhetoric" },
+            { id: 288, title: "Transactional Drafting: Introduction to Contract Drafting and Transactional Practice", author: "Ben L. Fernandez", publisher: "Open Textbook: Ben Fernandez", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/transactional-drafting-introduction-to-contract-drafting-and-transactional-practice" },
+            { id: 289, title: "Writing as Inquiry: A Guide to WR 121 at the University of Oregon", author: "Kara Clevinger, Stephen Rust", publisher: "Open Textbook: University of Oregon Libraries", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-as-inquiry-a-guide-to-wr-121-at-the-university-of-oregon" },
+            { id: 290, title: "Writing for Digital Media", author: "Cara Miller", publisher: "Open Textbook: PALNI", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-for-digital-media" },
+            { id: 291, title: "An Introduction to Logic: From Everyday Life to Formal Systems", author: "Albert Mosley & Eulalio Baltazar", publisher: "Open Textbook: Smith College OER", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/an-introduction-to-logic-from-everyday-life-to-formal-systems" },
+            { id: 292, title: "Introduction to LGBTQ+ Studies: A Cross-Disciplinary Approach", author: "Deborah P. Amory, Sean G. Massey, Jennifer Miller, & Allison P. Brown", publisher: "Open Textbook: State University of New York Press", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/introduction-to-lgbtq-studies-a-cross-disciplinary-approach" },
+            { id: 293, title: "A Dam Good Argument", author: "Liz Delf, Rob Drummond, & Kristy Kelly", publisher: "Open Textbook: Oregon State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-dam-good-argument" },
+            { id: 294, title: "Preparing to Publish", author: "Sarah Huffman, Elena Cotos, & Kimberly Becker", publisher: "Open Textbook: Iowa State University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/preparing-to-publish" },
+            { id: 295, title: "Opening Eyes onto Inclusion and Diversity", author: "Susan Carter, Lindy Abawi, & Jill Lawrence", publisher: "Open Textbook: University of Southern Queensland", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/opening-eyes-onto-inclusion-and-diversity" },
+            { id: 296, title: "Women Worldwide: Transnational Feminist Perspectives", author: "Tracy Butts, Patti Duncan, Janet Lockhart, & Susan M. Shaw", publisher: "Open Textbook: Oregon State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/women-worldwide-transnational-feminist-perspectives" },
+            { id: 297, title: "Who Teaches Writing", author: "Tyler Branson & 8 Others", publisher: "Open Textbook: Oklahoma State University", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/who-teaches-writing" },
+            { id: 298, title: "forall x: Calgary: An Introduction to Formal Logic", author: "P.D. Magnus, & 5 Others", publisher: "Open Textbook: University of Calgary", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/forall-x-calgary" },
+            { id: 299, title: "Informed Arguments: A Guide to Writing and Research", author: "Terri Pantuso, Sarah LeMire, & Kathy Anders", publisher: "Open Textbook: Terri Pantuso, Sarah LeMire, & Kathy Anders", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/informed-arguments-a-guide-to-writing-and-research" },
+            { id: 300, title: "Effective Professional Communication: A Rhetorical Approach", author: "Rebekah Bennetch, Corey Owen, & Zachary Keesey", publisher: "Open Textbook: University of Saskatchewan", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/effective-professional-communication-a-rhetorical-approach" },
+            { id: 301, title: "How Arguments Work - A Guide to Writing and Analyzing Texts in College", author: "Anna Mills", publisher: "Open Textbook: LibreTexts", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/how-arguments-work-a-guide-to-writing-and-analyzing-texts-in-college" },
+            { id: 302, title: "Malayalam: A University Course and Reference Grammar", author: "Rodney F. Moag", publisher: "Open Textbook: The Center for Asian Studies at the University of Texas at Austin", copyright: "2002", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/malayalam-a-university-course-and-reference-grammar" },
+            { id: 303, title: "Teaching Math for Emergent Bilinguals: Building on Culture, Language, and Identity", author: "Ji-Yeong I & Ricardo Martinez", publisher: "Open Textbook: Iowa State University", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/teaching-math-for-emergent-bilinguals-building-on-culture-language-and-identity" },
+            { id: 304, title: "Writing for Change: An Advanced ELL Resource", author: "Ines Poblet", publisher: "Open Textbook: Whatcom Community College", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-for-change-an-advanced-ell-resource" },
+            { id: 305, title: "Explorations 1: Grammar for the Experienced Beginner", author: "Susan Caisee, Jennifer Rueda, & Kristee Emens-Hesslink", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/explorations-1-grammar-for-the-experienced-beginner" },
+            { id: 306, title: "Integrated and Open Interpreter Education", author: "Elisa Maroney, Amanda Smith, & Sarah Hewlett", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/integrated-and-open-interpreter-education" },
+            { id: 307, title: "Academic Success", author: "Wendy Hargreaves, Cristy Bartlett, & Kate Derrington", publisher: "Open Textbook: University of Southern Queensland", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/academic-success" },
+            { id: 308, title: "Technical Writing @ SLCC", author: "Department of English, Linguistics, and Writing Studies, Salt Lake City Community College", publisher: "Open Textbook: Salt Lake Community College", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/technical-writing-slcc" },
+            { id: 309, title: "Succeeding at Your Internship: A Handbook Written for and with Students", author: "Christopher J. Mruk & John C. Moor", publisher: "Open Textbook: Bowling Green State University Libraries", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/succeeding-at-your-internship-a-handbook-written-for-and-with-students" },
+            { id: 310, title: "Writing Spaces: Readings on Writing Vol. I", author: "Charlie Lowe & Pavel Zemliansky", publisher: "Open Textbook: WAV Clearinghouse", copyright: "2010", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-spaces-readings-on-writing-vol-i" },
+            { id: 311, title: "Writing for Success", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2015-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-for-success" },
+            { id: 312, title: "Writing Spaces: Readings on Writing Vol. II", author: "Charlie Lowe & Pavel Zemliansky", publisher: "Open Textbook: Parlor Press", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-spaces-readings-on-writing-vol-ii" },
+            { id: 313, title: "Mathematical Reasoning: Writing and Proof, Version 2.1", author: "Ted Sundstrom", publisher: "Open Textbook: Grand Valley State University", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/mathematical-reasoning-writing-and-proof-version-2-1" },
+            { id: 314, title: "Writing Spaces Web Writing Style Guide", author: "Matt Barton, James Kalmbach, & Charles Lowe", publisher: "Open Textbook: Grand Valley State University", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-spaces-web-writing-style-guide" },
+            { id: 315, title: "Writing In College: From Competence to Excellence", author: "Amy Guptill", publisher: "Open Textbook: Open SUNY", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-in-college-from-competence-to-excellence" },
+            { id: 316, title: "Teaching Autoethnography: Personal Writing in the Classroom", author: "Melissa Tombro", publisher: "Open Textbook: Open SUNY", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/teaching-autoethnography-personal-writing-in-the-classroom" },
+            { id: 317, title: "The Process of Research Writing", author: "Steven D. Krause", publisher: "Open Textbook: Steven D. Krause", copyright: "2007", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-process-of-research-writing" },
+            { id: 318, title: "Yoga Minds, Writing Bodies: Contemplative Writing Pedagogy", author: "Christy Wenger", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/yoga-minds-writing-bodies-contemplative-writing-pedagogy" },
+            { id: 319, title: "Antiracist Writing Assessment Ecologies: Teaching and Assessing Writing for a Socially Just Future", author: "Asao B. Inoue", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/antiracist-writing-assessment-ecologies-teaching-and-assessing-writing-for-a-socially-just-future" },
+            { id: 320, title: "Beyond Dichotomy: Synergizing Writing Center and Classroom Pedagogies", author: "Steven J. Corbett", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/beyond-dichotomy-synergizing-writing-center-and-classroom-pedagogies" },
+            { id: 321, title: "Copy(write): Intellectual Property in the Writing Classroom", author: "Martine Courant Rife, Shaun Slattery, & Danielle Nicole DeVoss", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/copy-write-intellectual-property-in-the-writing-classroom" },
+            { id: 322, title: "Design Discourse: Composing and Revising Programs in Professional and Technical Writing", author: "David Franke, Alex Reid, & Anthony Di Renzo", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2010", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/design-discourse-composing-and-revising-programs-in-professional-and-technical-writing" },
+            { id: 323, title: "Writing in Knowledge Societies", author: "Doreen Starke-Meyerring & 4 Others", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2011", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-in-knowledge-societies" },
+            { id: 324, title: "Foundational Practices of Online Writing Instruction", author: "Beth L. Hewett & 3 Others", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/foundational-practices-of-online-writing-instruction" },
+            { id: 325, title: "International Advances in Writing Research: Cultures, Places, Measures", author: "Charles Bazerman & 6 Others", publisher: "Open Textbook: WAC Clearinghouse", copyright: "2012", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/international-advances-in-writing-research-cultures-places-measures" },
+            { id: 326, title: "About Writing: A Guide", author: "Robin Jeffrey", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/about-writing-a-guide" },
+            { id: 327, title: "Writing as Material Practice: Substance, surface and medium", author: "Kathryn Piquette", publisher: "Open Textbook: Ubiquity Press", copyright: "2013", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-as-material-practice-substance-surface-and-medium" },
+            { id: 328, title: "Writing for Strategic Communication Industries", author: "Jasmine Roberts", publisher: "Open Textbook: Ohio State University Libraries", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-for-strategic-communication-industries" },
+            { id: 329, title: "Writing the Nation: A Concise Introduction to American Literature 1865 to Present", author: "Amy Berke, Robert Bleil, & Jordan Cofer", publisher: "Open Textbook: University of North Georgia Press", copyright: "2015", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-the-nation-a-concise-introduction-to-american-literature-1865-to-present" },
+            { id: 330, title: "Technical Writing", author: "Annemarie Hamlin & Chris Rubio", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2016", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/technical-writing-2016" },
+            { id: 331, title: "The Word on College Reading and Writing", author: "Monique Babin & 4 Others", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-word-on-college-reading-and-writing" },
+            { id: 332, title: "The Simple Math of Writing Well: Writing for the 21st Century", author: "Jennie A. Harrop", publisher: "Open Textbook: George Fox University Library", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-simple-math-of-writing-well-writing-for-the-21st-century" },
+            { id: 333, title: "You, Writing! A Guide to College Composition", author: "Kelli Hallsten-Erickson & Amy Jo Swing", publisher: "Open Textbook: Minnesota State Colleges and Universities", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/you-writing-a-guide-to-college-composition" },
+            { id: 334, title: "The Unicode cookbook for linguists: Managing writing systems using orthography profiles", author: "Steven Moran & Michael Cysouw", publisher: "Open Textbook: Language Science Press", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-unicode-cookbook-for-linguists-managing-writing-systems-using-orthography-profiles" },
+            { id: 335, title: "Writing and Literature: Composition as Inquiry, Learning, Thinking, and Communication", author: "Tanya Long Bennet", publisher: "Open Textbook: University of North Georgia Press", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-and-literature-composition-as-inquiry-learning-thinking-and-communication" },
+            { id: 336, title: "Write Here, Right Now: An Interactive Introduction to Academic Writing and Research", author: "Aaron Tucker & Paul Chafe", publisher: "Open Textbook: Ryerson University", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/write-here-right-now-an-interactive-introduction-to-academic-writing-and-research" },
+            { id: 337, title: "Oregon Writes Open Writing Text", author: "Jenn Kepka", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/oregon-writes-open-writing-text" },
+            { id: 338, title: "A Short Handbook for writing essays in the Humanities and Social Sciences", author: "Dan Allosso & Salvatore F. Allosso", publisher: "Open Textbook: Minnesota Libraries Publishing Project", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-short-handbook-for-writing-essays-in-the-humanities-and-social-sciences" },
+            { id: 339, title: "Technical and Professional Writing Genres: A Study in Theory and Practice", author: "Eric Howerton, Michael Beilfuss, Katrina Peterson, Staci Bettes, & Katie Rieger", publisher: "Open Textbook: Oklahoma State University", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/technical-and-professional-writing-genres-study" },
+            { id: 340, title: "Let's Get Writing!", author: "Elizabeth Browning & 4 Others", publisher: "Open Textbook: Virginia Western Community College", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/let-s-get-writing" },
+            { id: 341, title: "Writing for Electronic Media", author: "Brian Champagne", publisher: "Open Textbook: Rebus Community", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-for-electronic-media" },
+            { id: 342, title: "Open Technical Writing: An Open-Access Text for Instruction in Technical and Professional Writing", author: "Adam Rex Pope", publisher: "Open Textbook: University of Arkansas", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/open-technical-writing-an-open-access-text-for-instruction-in-technical-and-professional-writing" },
+            { id: 343, title: "Bad Ideas About Writing", author: "Cheryl E. Ball & Drew M. Loewe", publisher: "Open Textbook: West Virginia University", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/bad-ideas-about-writing" },
+            { id: 344, title: "Mindful Technical Writing: An Introduction to the Fundamentals", author: "Dawn Atkinson & Stacey Corbitt", publisher: "Open Textbook: TRAILS", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/composing-mindfully-writing-fundamentals-atkinson" },
+            { id: 345, title: "Technical Writing and Simple Statistics: For Laborator Classes", author: "Stephanie G. Wettstein", publisher: "Open Textbook: TRAILS", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/technical-writing-and-simple-statistics-for-laboratory-classes" },
+            { id: 346, title: "Writing Instruction Tips For Automated Essay Graders: How To Design an Essay for a Non-human Reader", author: "Alise Lamoreaux", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-instruction-tips-for-automated-essay-graders-how-to-design-an-essay-for-a-non-human-reader" },
+            { id: 347, title: "Business Writing Style Guide", author: "John Morris & Julie Zwart", publisher: "Open Textbook: Oregon State University", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-writing-style-guide" },
+            { id: 348, title: "Technical Writing for Technicians", author: "Will Fleming", publisher: "Open Textbook: Open Oregon Educational Resources", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/technical-writing-for-technicians" },
+            { id: 349, title: "Writing Fabulous Features", author: "Nicole Kraft", publisher: "Open Textbook: The Ohio State University Pressbooks", copyright: "2019", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/writing-fabulous-features" },
+            { id: 350, title: "How Arguments Work - A Guide to Writing and Analyzing Texts in College", author: "Terri Pantuso, Sarah LeMire, & Kathy Anders", publisher: "Open Textbook: Terri Pantuso, Sarah LeMire, & Kathy Anders", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/informed-arguments-a-guide-to-writing-and-research" },
+            { id: 351, title: "Intermediate College Writing: Building and Practicing Mindful Writing Skills", author: "Dawn Atkinson & Stavey Corbitt", publisher: "Open Textbook: Montana Technological University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/intermediate-college-writing-building-and-practicing-mindful-writing-skills" },
+            { id: 352, title: "Legal Writing I & II: Legal Research and Writing & Introduction to Litigation Practice", author: "Ben Fernandez", publisher: "Open Textbook: Ben Fernandez", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/legal-writing-i-ii-legal-research-and-writing-introduction-to-litigation-practice" },
+            { id: 353, title: "Multimodal Transportation Planning", author: "Peng Chen, Tia Boyd, & Kristine WIlliams", publisher: "Open Textbook: Mavs Open Press", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/multimodal-transportation-planning" },
+            { id: 354, title: "Transportation Land Use Modeling and Policy (TLUMP)", author: "Qisheng Pan & Soheil Sharifi-Asl", publisher: "Open Textbook: Mavs Open Press", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/transportation-land-use-modeling-and-policy-tlump" },
+            { id: 355, title: "Business Communication for Success", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2015-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-communication-for-success" },
+            { id: 356, title: "Principles of Management", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2015-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/principles-of-management" },
+            { id: 357, title: "Project Management from Simple to Complex", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2016-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/project-management-from-simple-to-complex" },
+            { id: 358, title: "Beginning Management of Human Resources", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2016-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/human-resource-management" },
+            { id: 359, title: "Strategic Management", author: "Kennedy B. Reed", publisher: "Open Textbook: Virginia Tech Publishing", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/mastering-strategic-management" },
+            { id: 360, title: "Project Management for Instructional Designers", author: "Bobbie Sandberg, Royce Kimmons, & Rebecca Zundel", publisher: "Open Textbook: David Wiley", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/project-management-for-instructional-designers" },
+            { id: 361, title: "Mastering Strategic Management", author: "Janice Edwards, Dave Ketchen, & Jeremy Short", publisher: "Open Textbook: BCcampus", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/mastering-strategic-management-1st-canadian-edition" },
+            { id: 362, title: "Project Management", author: "Adrienne Watt", publisher: "Open Textbook: BCcampus", copyright: "2014", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/project-management" },
+            { id: 363, title: "Efficacious Technology Management: A Guide for School Leaders", author: "Gary Ackerman", publisher: "Open Textbook: Gary Ackerman", copyright: "2018", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/efficacious-technology-management-a-guide-for-school-leaders" },
+            { id: 364, title: "Management Communication", author: "Lisa Thomas, Julie Haupt, & Andy Spackman", publisher: "Open Textbook: The Marriott School at Brigham Young University", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/management-communication" },
+            { id: 365, title: "Financial Management for Small Businesses: Financial Statements & Present Value Models", author: "Lindon J. Robinson, Steven D. Hanson, & J. Roy Black", publisher: "Open Textbook: Michigan State University", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/financial-management-for-small-businesses-financial-statements-present-value-models" },
+            { id: 366, title: "Visuals for influence: in project management and beyond", author: "Bronte van der Hoorn", publisher: "Open Textbook: University of Southern Queensland", copyright: "2021", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/visuals-for-influence-in-project-management-and-beyond" },
+            { id: 367, title: "Building Information - Representation and Management: Principles and Foundations for the Digital Era", author: "Alexander Koutamanis", publisher: "Open Textbook: TU Delft Open", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/building-information-representation-and-management-principles-and-foundations-for-the-digital-era" },
+            { id: 368, title: "Project Management: Navigating the Complexity with a Systematic Approach", author: "Abdullah Oguz", publisher: "Open Textbook: MSL Academic Endeavors", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/project-management-navigating-the-complexity-with-a-systematic-approach" },
+            { id: 369, title: "Contemporary Issues in Collection Management", author: "Kelsey Cameron & 18 Others", publisher: "Open Textbook: Open Education Alberta", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/contemporary-issues-in-collection-management" },
+            { id: 370, title: "Finding Balance: Collaborative Workflows for Risk Management in Sharing Cultural Heritage Collections Online", author: "Carrie Hintz & 3 Others", publisher: "Open Textbook: University of Kansas Libraries", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/finding-balance" },
+            { id: 371, title: "Methods for Stress Management", author: "Allen Urich", publisher: "Open Textbook: Pennsylvania State University", copyright: "2017", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/methods-for-stress-management" },
+            { id: 372, title: "Mastering Strategic Management", author: "", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2024-", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/mastering-strategic-management-2015" },
+            { id: 373, title: "Research Data Management in the Canadian Context", author: "Emily Carlisle-Johnston & 4 Others", publisher: "Open Textbook: Western University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/research-data-management-in-the-canadian-context" },
+            { id: 374, title: "An Australian and New Zealand Human Resource Management Guide to Work Health and Safety", author: "Lynnaire Sheridan", publisher: "Open Textbook: University of Otago", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/an-australian-and-new-zealand-human-resource-management-guide-to-work-health-and-safety" },
+            { id: 375, title: "Oral/Interpersonal Communication", author: "Darrel Farmer & Bridget Bell", publisher: "Open Textbook: WisTech Open", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/oral-interpersonal-communication" },
+            { id: 376, title: "Applying Lean Six Sigma for Operational Excellence", author: "Michael D. Okrent", publisher: "Open Textbook: MSL Academic Endeavors", copyright: "2025", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/applying-lean-six-sigma-for-operational-excellence" },
+            { id: 377, title: "Tools for RDS", author: "Kay Bjornen", publisher: "Open Textbook: Oklahoma State University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/tools-for-rds" },
+            { id: 378, title: "Grant Writing: The Essentials", author: "Jayme Renfro", publisher: "Open Textbook: University of Northern Iowa", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/grant-writing-the-essentials" },
+            { id: 379, title: "Financial Empowerment", author: "Bettina Schneider", publisher: "Open Textbook: University of Regina", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/financial-empowerment" },
+            { id: 380, title: "The Basics of Health, Wellness, and Fitness", author: "Jessica Alsup", publisher: "Open Textbook: ROTEL", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-basics-of-health-wellness-and-fitness" },
+            { id: 381, title: "High Impact Instructional Librarianship", author: "Mirah J. Dow, Amanda Hovious, & Corey Ptacek", publisher: "Open Textbook: EdTech Books", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/high-impact-instructional-librarianship" },
+            { id: 382, title: "A Handbook of Higher Education Leadership", author: "Ed Ray", publisher: "Open Textbook: Oregon State University", copyright: "2024", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/a-handbook-of-higher-education-leadership" },
+            { id: 383, title: "Counter Unmanned Aircraft Systems Technologies and Operations", author: "Randall K. Nichols & 4 Others", publisher: "Open Textbook: New Prairie Press", copyright: "2020", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/counter-unmanned-aircraft-systems-technologies-and-operations" },
+            { id: 384, title: "Cyber-Human Systems, Space Technologies, and Threats", author: "Randall K. Nichols & 4 Others", publisher: "Open Textbook: New Prairie Press", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/cyber-human-systems-space-technologies-and-threats" },
+            { id: 385, title: "Space Systems: Emerging Technologies and Operations", author: "Randall K. Nichols & 4 Others", publisher: "Open Textbook: New Prairie Press", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/space-systems-emerging-technologies-and-operations" },
+            { id: 386, title: "Sports Marketing: An Australian Perspective", author: "Jessica Richards", publisher: "Open Textbook: Western Sydney University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/sports-marketing-an-australian-perspective" },
+            { id: 387, title: "Confident Supervisors: Creating Independent Researchers", author: "Susan Gasson & 4 Others", publisher: "Open Textbook: James Cook University", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/confident-supervisors-creating-independent-researchers" },
+            { id: 388, title: "Communicating Fashion: Trend Research and Forecasting", author: "Gozde Goncu Berk & Marilyn DeLong", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/communicating-fashion-trend-research-and-forecasting" },
+            { id: 389, title: "Conducting Mixed-Methods Research: From Classical Social Sciences to the Age of Big Data and Analytics", author: "Viswanath Venkatesh, Susan Brown, & Julia Sullivan", publisher: "Open Textbook: Virginia Tech Libraries", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/conducting-mixed-methods-research-from-classical-social-sciences-to-the-age-of-big-data-and-analytics" },
+            { id: 390, title: "Teaching Methods & Practices", author: "Jason Proctor", publisher: "Open Textbook: Open OCO", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/teaching-methods-practices" },
+            { id: 391, title: "Business Communication: Five Core Competencies", author: "Kristen Lucas, Jacob D. Rawlins, & Jenna Haugen", publisher: "Open Textbook: SAALCK", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-communication-five-core-competencies" },
+            { id: 392, title: "Web Writing", author: "Amber Nicole Pfannenstiel", publisher: "Open Textbook: The PA-ADOPT", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/web-writing" },
+            { id: 393, title: "College Success Concise", author: "Amy Baldwin", publisher: "OpenStax", copyright: "2023", type: "Ebook", url: "https://openstax.org/books/college-success-concise/pages/1-introduction" },
+            { id: 394, title: "Contemporary Mathematics", author: "Donna Kirk", publisher: "OpenStax", copyright: "2023", type: "Ebook", url: "https://openstax.org/books/contemporary-mathematics/pages/13-introduction" },
+            { id: 395, title: "Business Law, Ethics, and Sustainability", author: "Andrew J. Hosmanek, Brendan Smith, & Michael J. Dayton", publisher: "Open Textbook: OpenHawks OER", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/business-law-ethics-and-sustainability" },
+            { id: 396, title: "Virginia Cooperative Extension Gardener Handbook", author: "Kathleen Reed & Devon Johnson", publisher: "Open Textbook: Virginia Cooperative Extension", copyright: "2023", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/virginia-cooperative-extension-gardener-handbook" },
+            { id: 397, title: "Introduction to Intellectual Property", author: "David Kline & David Kappos", publisher: "OpenStax", copyright: "2021", type: "Ebook", url: "https://openstax.org/books/introduction-intellectual-property/pages/1-introduction" },
+            { id: 398, title: "Supporting Technology Integration for School Leaders", author: "Howard Pitler", publisher: "Open Textbook: EdTech Books", copyright: "", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/supporting-technology-integration-for-school-leaders" },
+            { id: 399, title: "Critical Perspectives on Technology and the Family", author: "Susan K. Walker", publisher: "Open Textbook: University of Minnesota Libraries Publishing", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/critical-perspectives-on-technology-and-the-family" },
+            { id: 400, title: "The Path to Funding: The Artist’s Guide to Building Your Audience, Generating Income, and Realizing Career Sustainability", author: "Zane Forshee, Christina Manceor, & Robin McGinness", publisher: "Open Textbook: The Peabody Institute of the Johns Hopkins University", copyright: "2022", type: "Ebook", url: "https://open.umn.edu/opentextbooks/textbooks/the-artist-s-guide-to-building-your-audience-generating-income-and-realizing-career-sustainability" }
+        ];
+
+        // --- DATA PROCESSING ---
+        // Define a color palette for the book covers
+        const colors = ['0ea5e9', '6366f1', '10b981', 'f43f5e', 'f59e0b', '334155', '06b6d4', '8b5cf6'];
+        
+        // Map over the raw data to add a dynamically generated, colored image URL
+        const booksData = booksDataRaw.map((book, index) => {
+            const bgColor = colors[index % colors.length]; // Cycle through the colors array
+            const textColor = 'FFFFFF'; // White text provides good contrast
+
+            // Wraps the title text to fit nicely on the placeholder image
+            function formatTitleForImage(title, maxLineLength = 20, maxLines = 4) {
+                const words = title.split(' ');
+                let lines = [];
+                let currentLine = '';
+
+                for (const word of words) {
+                    if ((currentLine + ' ' + word).trim().length > maxLineLength && currentLine.length > 0) {
+                        lines.push(currentLine);
+                        currentLine = '';
+                    }
+                    currentLine = (currentLine + ' ' + word).trim();
+                }
+                if (currentLine) {
+                    lines.push(currentLine);
+                }
+
+                if (lines.length > maxLines) {
+                    lines = lines.slice(0, maxLines);
+                    lines[maxLines - 1] = lines[maxLines - 1].slice(0, -3) + '...';
+                }
+
+                return lines.join('\n');
+            }
+            
+            const displayTitle = formatTitleForImage(book.title);
+            const encodedTitle = encodeURIComponent(displayTitle);
+            
+            return {
+                ...book,
+                imageUrl: `https://placehold.co/300x450/${bgColor}/${textColor}?text=${encodedTitle}`
+            };
+        });
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Element References ---
+            const universalSearchInput = document.getElementById('universalSearchInput');
+            const searchButton = document.getElementById('searchButton');
+            const resultsGrid = document.getElementById('resultsGrid');
+            const noResultsMessage = document.getElementById('noResultsMessage');
+            const resultsCount = document.getElementById('resultsCount');
+            const carouselContainer = document.getElementById('carouselContainer');
+            const carouselTrack = document.getElementById('carouselTrack');
+
+            // --- RENDER FUNCTIONS ---
+            const createBookCard = (book) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-lg shadow-lg overflow-hidden flex flex-col card-hover-effect';
+                card.innerHTML = `
+                    <div class="flex-shrink-0">
+                        <img src="${book.imageUrl}" alt="Cover of ${book.title}" class="w-full h-auto object-cover aspect-[2/3]">
+                    </div>
+                    <div class="p-4 flex flex-col flex-grow">
+                        <h4 class="font-bold text-gray-800 leading-tight text-md group-hover:text-blue-600 transition flex-grow">${book.title}</h4>
+                        <p class="text-sm text-gray-500 mt-2">${book.author || 'N/A'}</p>
+                        <p class="text-xs text-gray-400 mt-1">${book.publisher} (${book.copyright || 'N/A'})</p>
+                        <div class="mt-4">
+                           <span class="text-xs font-semibold inline-block py-1 px-2.5 leading-none text-center whitespace-nowrap align-baseline rounded-full bg-indigo-100 text-indigo-800">${book.type}</span>
+                        </div>
+                    </div>
+                    <div class="p-4 bg-gray-50 border-t">
+                        <a href="${book.url}" target="_blank" rel="noopener noreferrer" class="block w-full text-center bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-300">
+                            Read Now
+                        </a>
+                    </div>
+                `;
+                return card;
+            };
+
+            // --- Carousel State & Logic ---
+            let isDragging = false,
+                isHovering = false,
+                startPos = 0,
+                currentTranslate = 0,
+                prevTranslate = 0,
+                animationID = 0,
+                halfWidth = 0;
+
+            const populateCarousel = () => {
+                if (booksData.length === 0) return;
+                // Duplicate for seamless loop, ensure enough items to fill the view and beyond
+                const neededCopies = Math.ceil(window.innerWidth / (160 * booksData.length)) + 2;
+                let carouselItems = [];
+                for(let i = 0; i < neededCopies; i++) {
+                    carouselItems = carouselItems.concat(booksData);
+                }
+
+                carouselItems.forEach(book => {
+                    const item = document.createElement('div');
+                    item.className = 'flex-shrink-0 w-40'; // Tailwind w-40 = 160px
+                    item.innerHTML = `
+                        <div class="w-full shadow-lg rounded-md overflow-hidden card-hover-effect">
+                           <img src="${book.imageUrl}" alt="Cover of ${book.title}" class="w-full h-auto object-cover aspect-[2/3]">
+                        </div>
+                    `;
+                    carouselTrack.appendChild(item);
+                });
+                halfWidth = carouselTrack.scrollWidth / 2;
+            };
+            
+            function getPositionX(event) {
+                return event.type.includes('mouse') ? event.pageX : event.touches[0].clientX;
+            }
+
+            function setCarouselPosition() {
+                carouselTrack.style.transform = `translateX(${currentTranslate}px)`;
+            }
+
+            function animationLoop() {
+                if (!isDragging && !isHovering) {
+                    currentTranslate -= 1; // Speed of the scroll
+                    if (halfWidth > 0 && Math.abs(currentTranslate) >= halfWidth) {
+                        currentTranslate += halfWidth;
+                    }
+                }
+                setCarouselPosition();
+                animationID = requestAnimationFrame(animationLoop);
+            }
+
+            function dragStart(event) {
+                isDragging = true;
+                startPos = getPositionX(event);
+                prevTranslate = currentTranslate;
+                cancelAnimationFrame(animationID);
+                carouselTrack.style.transition = 'none';
+                event.preventDefault();
+            }
+
+            function dragMove(event) {
+                if (isDragging) {
+                    const currentPosition = getPositionX(event);
+                    const move = currentPosition - startPos;
+                    currentTranslate = prevTranslate + move;
+                    setCarouselPosition();
+                }
+            }
+
+            function dragEnd() {
+                if (isDragging) {
+                    isDragging = false;
+                    carouselTrack.style.transition = '';
+                    requestAnimationFrame(animationLoop);
+                }
+            }
+            
+            // --- Search and Filter Logic ---
+            const performSearchAndRender = () => {
+                const searchTerm = universalSearchInput.value.toLowerCase();
+                resultsGrid.innerHTML = '';
+
+                const filteredBooks = booksData.filter(book =>
+                    book.title.toLowerCase().includes(searchTerm) ||
+                    (book.author && book.author.toLowerCase().includes(searchTerm)) ||
+                    (book.publisher && book.publisher.toLowerCase().includes(searchTerm))
+                );
+
+                resultsCount.textContent = `Showing ${filteredBooks.length} of ${booksData.length} books.`;
+                noResultsMessage.classList.toggle('hidden', filteredBooks.length > 0);
+
+                filteredBooks.forEach(book => resultsGrid.appendChild(createBookCard(book)));
+            };
+
+            // --- EVENT LISTENERS & INITIALIZATION ---
+            universalSearchInput.addEventListener('input', performSearchAndRender);
+            searchButton.addEventListener('click', performSearchAndRender);
+
+            // Carousel listeners
+            carouselContainer.addEventListener('mouseenter', () => isHovering = true);
+            carouselContainer.addEventListener('mouseleave', () => isHovering = false);
+            carouselTrack.addEventListener('mousedown', dragStart);
+            carouselTrack.addEventListener('touchstart', dragStart, { passive: true });
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('touchmove', dragMove, { passive: true });
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchend', dragEnd);
+
+
+            // Initial render on page load
+            populateCarousel();
+            performSearchAndRender();
+            if (booksData.length > 0) {
+               animationLoop();
+            }
+        });
+    </script>
+</body>
+</html>
+
